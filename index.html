@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全方位 AI 眼科照護小幫手</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Noto Sans TC 清晰白話字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        aqua: {
+                            50: '#F0F9FF',   // 極淺水藍背景
+                            100: '#E0F2FE',  // 柔和淺水藍區塊
+                            200: '#BAE6FD',  // 細緻邊框藍
+                            500: '#0EA5E9',  // 清新水藍主色
+                            600: '#0284C7',  // 臨床深水藍按鈕
+                            700: '#0369A1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F0F9FF;
+            color: #0F172A;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 卡片柔和立體陰影 */
+        .clean-card {
+            background-color: #FFFFFF;
+            border: 1px solid #BAE6FD;
+            box-shadow: 0 4px 20px -2px rgba(14, 165, 233, 0.08);
+        }
+        /* 過期紅燈微呼吸提示 */
+        @keyframes soft-red-pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.25); }
+            50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+        }
+        .expired-alert-ring {
+            animation: soft-red-pulse 2.2s infinite;
+        }
+        /* 圓形進度條平滑過渡 */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.35s linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-aqua-200 selection:text-slate-900">
+
+    <!-- 全域浮動輕提示 (取代 alert) -->
+    <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- 頂部極簡導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-aqua-200">
+        <div class="max-w-xl mx-auto px-5 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- 淺水藍護眼圖示 -->
+                <div class="w-10 h-10 rounded-2xl bg-aqua-100 text-aqua-600 flex items-center justify-center shadow-inner">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-slate-800">AI 眼科照護小幫手</h1>
+                    <p class="text-xs text-slate-500">日常點藥防呆・不適紀錄・回診小抄</p>
+                </div>
+            </div>
+
+            <!-- 重設範例資料按鈕 -->
+            <button onclick="resetDemoData()" class="px-3 py-1.5 rounded-xl bg-aqua-50 hover:bg-aqua-100 text-aqua-700 border border-aqua-200 text-xs font-bold transition active:scale-95">
+                重設範例資料
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區：單頁由上而下三段式清楚動線 -->
+    <main class="max-w-xl mx-auto px-5 py-6 space-y-8 pb-16">
+
+        <!-- ================================================================= -->
+        <!-- 區塊 01：AI 眼部不適預警與時段分析 -->
+        <!-- ================================================================= -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-extrabold tracking-wider text-aqua-700">01 • AI 眼部不適預警與時段分析</span>
+                <span class="text-xs font-bold text-aqua-700 bg-aqua-100 px-2.5 py-0.5 rounded-full" id="today-stats-badge">今日已點藥 3 次</span>
+            </div>
+
+            <div class="clean-card rounded-3xl p-6 space-y-5">
+                <!-- AI 預警重點橫幅 -->
+                <div class="flex items-start gap-4">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                        </svg>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold" id="ai-peak-badge">
+                            每天下午 15:00 不適分數飆高 (4.2/5 分)
+                        </div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug" id="ai-advice-headline">
+                            你每天下午眼睛最容易疲勞不適，建議 2 點半提前點眼藥水，並搭配閉眼休息或熱敷 5 分鐘
+                        </h2>
+                        <p class="text-sm text-slate-500 leading-relaxed" id="ai-advice-detail">
+                            AI 分析過去一週「眼部不適感分數」與「點藥時間」，此時段最常出現「乾澀、酸痛」。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 分隔線 -->
+                <div class="border-t border-slate-100"></div>
+
+                <!-- 常見不適症狀多選標籤 -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">步驟 ① 勾選眼部不適症狀（可複選）：</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2" id="symptom-tags-container">
+                        <!-- 由 JS 渲染多選標籤 -->
+                    </div>
+                </div>
+
+                <!-- 1～5 分不適程度選擇 + 記錄今日不適按鈕 -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">步驟 ② 選擇目前不適分數（1～5 分）：</span>
+                        <span class="text-xs font-semibold text-aqua-600" id="last-logged-hint">目前選擇：4 分</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2" id="score-selector-grid">
+                        <button type="button" onclick="selectSymptomScore(1)" data-score="1" class="score-btn py-3 rounded-2xl bg-aqua-50/70 hover:bg-aqua-100 border border-aqua-200 flex flex-col items-center gap-1 transition active:scale-95">
+                            <span class="text-lg">😌</span>
+                            <span class="text-xs font-extrabold text-slate-700">1 分</span>
+                            <span class="text-[11px] text-slate-500">無不適</span>
+                        </button>
+                        <button type="button" onclick="selectSymptomScore(2)" data-score="2" class="score-btn py-3 rounded-2xl bg-aqua-50/70 hover:bg-aqua-100 border border-aqua-200 flex flex-col items-center gap-1 transition active:scale-95">
+                            <span class="text-lg">🙂</span>
+                            <span class="text-xs font-extrabold text-slate-700">2 分</span>
+                            <span class="text-[11px] text-slate-500">微不適</span>
+                        </button>
+                        <button type="button" onclick="selectSymptomScore(3)" data-score="3" class="score-btn py-3 rounded-2xl bg-aqua-50/70 hover:bg-aqua-100 border border-aqua-200 flex flex-col items-center gap-1 transition active:scale-95">
+                            <span class="text-lg">😐</span>
+                            <span class="text-xs font-extrabold text-slate-700">3 分</span>
+                            <span class="text-[11px] text-slate-500">有點難受</span>
+                        </button>
+                        <button type="button" onclick="selectSymptomScore(4)" data-score="4" class="score-btn py-3 rounded-2xl bg-amber-100 border-2 border-amber-500 flex flex-col items-center gap-1 transition active:scale-95">
+                            <span class="text-lg">😣</span>
+                            <span class="text-xs font-extrabold text-amber-800">4 分</span>
+                            <span class="text-[11px] text-amber-700">明顯不適</span>
+                        </button>
+                        <button type="button" onclick="selectSymptomScore(5)" data-score="5" class="score-btn py-3 rounded-2xl bg-red-50/80 hover:bg-red-100 border border-red-200 flex flex-col items-center gap-1 transition active:scale-95">
+                            <span class="text-lg">😫</span>
+                            <span class="text-xs font-extrabold text-red-700">5 分</span>
+                            <span class="text-[11px] text-red-500">非常難受</span>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="submitTodaySymptom()" class="w-full py-3.5 px-5 rounded-2xl bg-aqua-600 hover:bg-aqua-700 text-white font-extrabold text-sm shadow-md shadow-aqua-600/20 transition active:scale-95 flex items-center justify-center gap-2">
+                        <span>📝 記錄今日不適</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 區塊 02：眼科護理「三道防呆機制」 -->
+        <!-- ================================================================= -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-extrabold tracking-wider text-aqua-700">02 • 眼科護理「三道防呆機制」</span>
+                <button onclick="toggleAddMedModal(true)" class="px-3 py-1 rounded-xl bg-aqua-600 hover:bg-aqua-700 text-white text-xs font-bold shadow-sm transition active:scale-95">
+                    ＋ 新增我的藥水
+                </button>
+            </div>
+
+            <!-- 第二道 & 第三道防呆：多瓶藥水 5 分鐘間隔倒數 ＋ 正確點眼姿勢提醒 -->
+            <div id="countdown-panel" class="hidden clean-card rounded-3xl p-6 border-2 border-aqua-500 bg-gradient-to-b from-white to-aqua-50/70 space-y-5 transition-all">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-aqua-100 text-aqua-700 text-xs font-extrabold" id="timer-phase-badge">
+                        防呆二＆三 • 多瓶間隔 5 分鐘＋輕壓眼頭 1 分鐘
+                    </span>
+                    <button onclick="closeCountdown()" class="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1">
+                        ✕ 關閉計時
+                    </button>
+                </div>
+
+                <!-- 大字體 5 分鐘總倒數進度環 ＋ 正確點眼姿勢衛教圖示 -->
+                <div class="flex flex-col sm:flex-row items-center gap-5 py-1">
+                    <!-- SVG 5 分鐘間隔圓形倒數環 -->
+                    <div class="relative w-36 h-36 shrink-0 flex items-center justify-center">
+                        <svg class="w-36 h-36" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="52" fill="none" stroke="#E0F2FE" stroke-width="10"/>
+                            <circle id="timer-ring" class="progress-ring-circle" cx="60" cy="60" r="52" fill="none" stroke="#0284C7" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span class="text-3xl font-black text-slate-800 font-mono tracking-tight" id="timer-clock">05:00</span>
+                            <span class="text-[11px] font-bold text-aqua-600 mt-0.5" id="timer-ring-sub">避免多瓶藥水互相稀釋</span>
+                        </div>
+                    </div>
+
+                    <!-- 第三道防呆：正確點眼姿勢提醒（輕壓眼頭鼻淚管 1 分鐘專屬 60 秒子進度） -->
+                    <div class="flex-1 bg-white rounded-2xl p-4 border border-aqua-200 shadow-sm w-full space-y-3">
+                        <div class="flex items-center gap-3.5">
+                            <!-- 精緻 SVG 眼科護理衛教圖示：手指輕壓眼頭鼻淚管位置 -->
+                            <div class="w-20 h-20 shrink-0 rounded-2xl bg-aqua-50 border border-aqua-100 flex items-center justify-center p-1.5">
+                                <svg viewBox="0 0 100 100" class="w-full h-full">
+                                    <!-- 臉部輪廓 -->
+                                    <path d="M22,18 Q50,12 78,18 L74,82 Q50,94 26,82 Z" fill="#F0F9FF" stroke="#0284C7" stroke-width="2"/>
+                                    <!-- 雙眼閉眼線條 -->
+                                    <path d="M29,43 Q37,48 45,43" fill="none" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round"/>
+                                    <path d="M55,43 Q63,48 71,43" fill="none" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round"/>
+                                    <!-- 鼻樑 -->
+                                    <path d="M50,39 L48,61 L53,63" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+                                    <!-- 眼頭（鼻淚管）按壓目標光圈 -->
+                                    <circle cx="45" cy="44" r="10" fill="#BAE6FD" opacity="0.85"/>
+                                    <circle cx="45" cy="44" r="4" fill="#0284C7"/>
+                                    <!-- 食指指腹輕壓眼頭示意 -->
+                                    <path d="M16,77 C27,65 35,54 43,46 C45,44 48,46 46,49 C40,59 31,70 23,82" fill="#0EA5E9"/>
+                                    <!-- 標示箭頭與點位 -->
+                                    <text x="53" y="34" font-size="8.5" font-weight="bold" fill="#0369A1">輕壓眼頭</text>
+                                </svg>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-sm font-extrabold text-slate-800" id="posture-title">輕壓眼頭（鼻淚管）1 分鐘</p>
+                                <p class="text-xs text-slate-600 leading-relaxed" id="posture-desc">
+                                    防止藥水流進喉嚨引起苦味或全身副作用，同時讓藥效充分吸收。
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- 60 秒子倒數進度條 -->
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-[11px] font-extrabold">
+                                <span class="text-aqua-700" id="sub-timer-label">眼頭按壓子倒數：剩餘 60 秒</span>
+                                <span class="text-slate-500" id="sub-timer-status">按壓中</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-aqua-100 rounded-full overflow-hidden">
+                                <div id="sub-timer-bar" class="h-full bg-aqua-600 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 計時控制列 -->
+                <div class="flex items-center justify-between pt-2 border-t border-aqua-100">
+                    <button onclick="fastForwardCountdown()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold transition active:scale-95">
+                        ⚡ 加速測試（快轉倒數）
+                    </button>
+                    <span class="text-xs font-medium text-slate-500" id="active-drop-label">剛點用：降眼壓藥水</span>
+                </div>
+            </div>
+
+            <!-- 藥水防呆卡片列表 -->
+            <div class="space-y-4" id="med-cards-container">
+                <!-- 由 JS 動態渲染 -->
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 區塊 03：AI 眼科回診小抄（含點藥準時率與不適變化曲線） -->
+        <!-- ================================================================= -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-extrabold tracking-wider text-aqua-700">03 • AI 眼科回診小抄</span>
+                <span class="text-xs text-slate-500">彙整過去一週用藥與不適數據</span>
+            </div>
+
+            <!-- 點藥準時率與時段不適度變化曲線卡片 -->
+            <div class="clean-card rounded-3xl p-6 space-y-5">
+                <!-- 點藥準時率與次數雙指標卡 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="p-4 rounded-2xl bg-aqua-50/90 border border-aqua-200">
+                        <span class="text-xs font-bold text-slate-500">過去一週點藥準時率</span>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <span class="text-2xl sm:text-3xl font-black text-aqua-700" id="adherence-rate-val">90%</span>
+                            <span class="text-xs font-bold text-teal-600" id="adherence-badge">規律達標</span>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-aqua-50/90 border border-aqua-200">
+                        <span class="text-xs font-bold text-slate-500">每日平均藥水使用次數</span>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <span class="text-2xl sm:text-3xl font-black text-slate-800" id="avg-drops-val">4.5</span>
+                            <span class="text-xs font-bold text-slate-500">次 / 天</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 眼部不適度變化曲線長條圖 -->
+                <div class="space-y-3 pt-1">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-extrabold text-slate-800">每日各時段眼部不適度變化曲線</h3>
+                        <div class="flex items-center gap-3 text-xs text-slate-500">
+                            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-aqua-500 inline-block"></i>正常</span>
+                            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></i>高峰 (≥3.5分)</span>
+                        </div>
+                    </div>
+
+                    <div id="clean-bar-chart" class="grid grid-cols-5 gap-3 pt-2 pb-1 items-end h-44">
+                        <!-- JS 動態生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI 眼科回診小抄 3 句話報告卡片 -->
+            <div class="clean-card rounded-3xl p-6 border-2 border-teal-200 bg-gradient-to-br from-white via-white to-teal-50/40 space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-lg">🩺</span>
+                        <div>
+                            <h3 class="text-base font-extrabold text-slate-800">AI 眼科回診 3 句話小抄</h3>
+                            <p class="text-xs text-slate-500">進診間直接給醫生看，提升溝通效率</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 三句話白話報告 -->
+                <div id="doctor-summary-sentences" class="space-y-3.5 text-sm sm:text-base text-slate-700 leading-relaxed">
+                    <!-- JS 動態填入 -->
+                </div>
+
+                <!-- 兩個乾淨主要操作按鈕 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <button onclick="openDoctorOverlay()" class="py-3.5 px-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-md shadow-teal-600/20 transition active:scale-95 flex items-center justify-center gap-2">
+                        <span>🔍 放大給醫生看</span>
+                    </button>
+                    <button onclick="copyDoctorSummary()" class="py-3.5 px-4 rounded-2xl bg-aqua-50 hover:bg-aqua-100 text-aqua-700 border border-aqua-200 font-extrabold text-sm transition active:scale-95 flex items-center justify-center gap-2">
+                        <span>📋 一鍵複製小抄</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================= -->
+    <!-- 新增我的藥水 Modal -->
+    <!-- ================================================================= -->
+    <div id="add-med-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-5">
+        <div class="bg-white rounded-3xl border border-aqua-200 max-w-md w-full p-6 space-y-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-extrabold text-slate-800">＋ 新增我的眼藥水</h3>
+                <button onclick="toggleAddMedModal(false)" class="text-slate-400 hover:text-slate-600 font-bold text-sm px-2 py-1">✕</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">眼藥水名稱</label>
+                    <input type="text" id="new-med-name" placeholder="例如：降眼壓藥水、術後消炎藥水、保濕人工淚液" class="w-full px-4 py-3 rounded-2xl border border-aqua-200 bg-aqua-50/40 text-sm font-medium focus:outline-none focus:border-aqua-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">每日應點次數（用於計算點藥準時率）</label>
+                    <select id="new-med-daily-target" class="w-full px-4 py-3 rounded-2xl border border-aqua-200 bg-aqua-50/40 text-sm font-medium focus:outline-none focus:border-aqua-500">
+                        <option value="1">每日 1 次（如睡前一次）</option>
+                        <option value="2" selected>每日 2 次（早晚各 1 次）</option>
+                        <option value="3">每日 3 次（三餐飯後）</option>
+                        <option value="4">每日 4 次（每 4 小時一次）</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">藥水開封日期（滿 28 天自動紅燈警告）</label>
+                    <input type="date" id="new-med-date" class="w-full px-4 py-3 rounded-2xl border border-aqua-200 bg-aqua-50/40 text-sm font-medium focus:outline-none focus:border-aqua-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="toggleAddMedModal(false)" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+                <button onclick="saveNewMedication()" class="py-3 rounded-2xl bg-aqua-600 hover:bg-aqua-700 text-white font-extrabold text-sm shadow-md shadow-aqua-600/20">儲存藥水</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- 全螢幕醫師檢視大字卡 Modal (進診間專用，白底黑字極高對比) -->
+    <!-- ================================================================= -->
+    <div id="doctor-fullscreen-modal" class="hidden fixed inset-0 z-50 bg-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
+        <div class="max-w-2xl mx-auto w-full space-y-6">
+            <div class="flex items-center justify-between border-b-2 border-slate-200 pb-4">
+                <div>
+                    <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-extrabold">AI 護眼小幫手 • 醫師檢視卡</span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">病患用藥準時率與眼部不適摘要</h2>
+                </div>
+                <button onclick="closeDoctorOverlay()" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">
+                    ✕ 關閉返回
+                </button>
+            </div>
+
+            <!-- 醫師快速掃描數據列 -->
+            <div class="grid grid-cols-3 gap-3">
+                <div class="p-4 rounded-2xl bg-aqua-50 border border-aqua-200">
+                    <p class="text-xs font-bold text-slate-500">點藥準時率</p>
+                    <p class="text-2xl sm:text-3xl font-black text-aqua-700 mt-1" id="modal-adherence-rate">90%</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                    <p class="text-xs font-bold text-slate-500">每日平均點藥</p>
+                    <p class="text-2xl sm:text-3xl font-black text-amber-700 mt-1" id="modal-avg-drops">4.5 次</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-red-50 border border-red-200">
+                    <p class="text-xs font-bold text-slate-500">下午不適高峰</p>
+                    <p class="text-2xl sm:text-3xl font-black text-red-700 mt-1" id="modal-peak-score">4.2 / 5</p>
+                </div>
+            </div>
+
+            <!-- 超大字體三句話摘要 -->
+            <div id="modal-sentences-container" class="space-y-5 pt-2 text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed">
+                <!-- JS 動態填入 -->
+            </div>
+        </div>
+
+        <div class="max-w-2xl mx-auto w-full pt-8">
+            <button onclick="closeDoctorOverlay()" class="w-full py-4 rounded-2xl bg-slate-900 text-white font-bold text-base">
+                看診完成，返回護眼小幫手
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. 資料庫狀態與全眼科 7 日模擬數據
+        // =====================================================================
+        const KEYS = {
+            MEDS: 'general_eyecare_meds_v2',
+            DROPS: 'general_eyecare_drops_v2',
+            SYMPTOMS: 'general_eyecare_symptoms_v2'
+        };
+
+        const SYMPTOM_OPTIONS = [
+            '乾澀',
+            '酸痛',
+            '畏光',
+            '脹痛',
+            '異物感'
+        ];
+
+        let selectedTags = new Set(['乾澀', '酸痛']);
+        let selectedScore = 4;
+        let meds = [];
+        let drops = [];
+        let symptoms = [];
+
+        // 倒數計時器狀態
+        let countdownTimer = null;
+        let remainingSec = 300; // 5 分鐘 = 300 秒
+        let playedOneMinChime = false;
+        const RING_CIRCUMFERENCE = 326.7;
+
+        function getDateStrOffset(daysOffset = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + daysOffset);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function calcDaysOpened(openedDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const opened = new Date(openedDateStr);
+            opened.setHours(0, 0, 0, 0);
+            return Math.max(0, Math.floor((today - opened) / (1000 * 60 * 60 * 24)));
+        }
+
+        function seedSampleData() {
+            const initialMeds = [
+                {
+                    id: 'med-glaucoma-1',
+                    name: '降眼壓藥水（早晚各 1 次）',
+                    dailyTarget: 2,
+                    openedDate: getDateStrOffset(-10), // 開封第 10 天 / 剩 18 天
+                    maxDays: 28
+                },
+                {
+                    id: 'med-moisture-1',
+                    name: '保濕人工淚液（每日 4 次）',
+                    dailyTarget: 4,
+                    openedDate: getDateStrOffset(-6), // 開封第 6 天 / 剩 22 天
+                    maxDays: 28
+                },
+                {
+                    id: 'med-postop-expired',
+                    name: '術後消炎藥水（白內障／結膜炎用）',
+                    dailyTarget: 3,
+                    openedDate: getDateStrOffset(-29), // 滿 29 天過期紅燈警告
+                    maxDays: 28
+                }
+            ];
+
+            const initialDrops = [];
+            const initialSymptoms = [];
+
+            // 模擬過去 7 天紀錄：每天下午 15:00 不適分數飆高（平均 4.2 分）
+            const schedule = [
+                { hour: 9,  score: 2, tags: ['畏光'] },
+                { hour: 12, score: 2, tags: ['乾澀'] },
+                { hour: 15, score: 4, tags: ['乾澀', '酸痛'] },
+                { hour: 18, score: 3, tags: ['異物感'] },
+                { hour: 21, score: 2, tags: ['脹痛'] }
+            ];
+
+            for (let d = 6; d >= 0; d--) {
+                const base = new Date();
+                base.setDate(base.getDate() - d);
+
+                // 模擬每天約 4~5 次規律點藥（達成約 90% 準時率）
+                const dailyDropPlan = d === 0
+                    ? [
+                        { h: 8,  med: initialMeds[0] },
+                        { h: 10, med: initialMeds[1] },
+                        { h: 13, med: initialMeds[1] }
+                      ]
+                    : (d % 2 === 0
+                        ? [
+                            { h: 8,  med: initialMeds[0] },
+                            { h: 10, med: initialMeds[1] },
+                            { h: 14, med: initialMeds[1] },
+                            { h: 18, med: initialMeds[1] },
+                            { h: 21, med: initialMeds[0] }
+                          ]
+                        : [
+                            { h: 8,  med: initialMeds[0] },
+                            { h: 11, med: initialMeds[1] },
+                            { h: 15, med: initialMeds[1] },
+                            { h: 21, med: initialMeds[0] }
+                          ]);
+
+                dailyDropPlan.forEach(item => {
+                    const t = new Date(base);
+                    t.setHours(item.h, 10, 0, 0);
+                    initialDrops.push({
+                        id: `d-${d}-${item.h}-${item.med.id}`,
+                        medId: item.med.id,
+                        medName: item.med.name,
+                        timestamp: t.toISOString()
+                    });
+                });
+
+                schedule.forEach(slot => {
+                    if (d === 0 && slot.hour > new Date().getHours()) return;
+                    const t = new Date(base);
+                    t.setHours(slot.hour, 0, 0, 0);
+                    const finalScore = (slot.hour === 15 && d === 2) ? 5 : slot.score;
+                    initialSymptoms.push({
+                        id: `s-${d}-${slot.hour}`,
+                        hour: slot.hour,
+                        score: finalScore,
+                        tags: slot.tags,
+                        timestamp: t.toISOString()
+                    });
+                });
+            }
+
+            localStorage.setItem(KEYS.MEDS, JSON.stringify(initialMeds));
+            localStorage.setItem(KEYS.DROPS, JSON.stringify(initialDrops));
+            localStorage.setItem(KEYS.SYMPTOMS, JSON.stringify(initialSymptoms));
+        }
+
+        function loadState() {
+            if (!localStorage.getItem(KEYS.MEDS)) {
+                seedSampleData();
+            }
+            meds = JSON.parse(localStorage.getItem(KEYS.MEDS) || '[]');
+            drops = JSON.parse(localStorage.getItem(KEYS.DROPS) || '[]');
+            symptoms = JSON.parse(localStorage.getItem(KEYS.SYMPTOMS) || '[]');
+        }
+
+        function saveState() {
+            localStorage.setItem(KEYS.MEDS, JSON.stringify(meds));
+            localStorage.setItem(KEYS.DROPS, JSON.stringify(drops));
+            localStorage.setItem(KEYS.SYMPTOMS, JSON.stringify(symptoms));
+        }
+
+        function resetDemoData() {
+            seedSampleData();
+            loadState();
+            closeCountdown();
+            renderAll();
+            showToast('✨ 已重設範例資料（含 90% 點藥準時率與下午不適預警）', 'aqua');
+        }
+
+        // =====================================================================
+        // 2. Web Audio API 溫柔提示音 & 震動回饋
+        // =====================================================================
+        function playGentleChime(freq = 587.33) {
+            try {
+                if (navigator.vibrate) {
+                    navigator.vibrate([180, 90, 180]);
+                }
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.001, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.15);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 1.2);
+            } catch (e) {}
+        }
+
+        // =====================================================================
+        // 3. 區塊 01：不適症狀多選標籤、1～5 分選擇與記錄今日不適
+        // =====================================================================
+        function renderSymptomTags() {
+            const container = document.getElementById('symptom-tags-container');
+            container.innerHTML = SYMPTOM_OPTIONS.map(tag => {
+                const isSelected = selectedTags.has(tag);
+                const btnClass = isSelected
+                    ? 'bg-aqua-600 text-white border-aqua-600 shadow-xs'
+                    : 'bg-aqua-50/80 text-slate-700 border-aqua-200 hover:bg-aqua-100';
+                return `
+                <button type="button" onclick="toggleSymptomTag('${tag}')" class="px-3.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold transition active:scale-95 ${btnClass}">
+                    ${isSelected ? '✓ ' : ''}${tag}
+                </button>
+                `;
+            }).join('');
+        }
+
+        function toggleSymptomTag(tag) {
+            if (selectedTags.has(tag)) {
+                selectedTags.delete(tag);
+            } else {
+                selectedTags.add(tag);
+            }
+            renderSymptomTags();
+        }
+
+        function selectSymptomScore(score) {
+            selectedScore = score;
+            document.getElementById('last-logged-hint').textContent = `目前選擇：${score} 分`;
+
+            document.querySelectorAll('.score-btn').forEach(btn => {
+                const s = Number(btn.getAttribute('data-score'));
+                if (s === score) {
+                    if (s >= 4) {
+                        btn.className = 'score-btn py-3 rounded-2xl bg-amber-100 border-2 border-amber-500 flex flex-col items-center gap-1 transition active:scale-95';
+                    } else {
+                        btn.className = 'score-btn py-3 rounded-2xl bg-aqua-100 border-2 border-aqua-600 flex flex-col items-center gap-1 transition active:scale-95';
+                    }
+                } else {
+                    const baseBg = s === 5 ? 'bg-red-50/80 border-red-200' : (s === 4 ? 'bg-amber-50/80 border-amber-200' : 'bg-aqua-50/70 border-aqua-200');
+                    btn.className = `score-btn py-3 rounded-2xl ${baseBg} hover:bg-aqua-100 border flex flex-col items-center gap-1 transition active:scale-95`;
+                }
+            });
+        }
+
+        function submitTodaySymptom() {
+            const now = new Date();
+            const tagsArr = Array.from(selectedTags);
+            symptoms.push({
+                id: 's-' + Date.now(),
+                hour: now.getHours(),
+                score: selectedScore,
+                tags: tagsArr,
+                timestamp: now.toISOString()
+            });
+            saveState();
+            renderAll();
+
+            const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const tagSummary = tagsArr.length ? `（${tagsArr.join('、')}）` : '';
+            document.getElementById('last-logged-hint').textContent = `已於 ${timeLabel} 記錄 ${selectedScore} 分`;
+            showToast(`📝 已記錄今日不適：${selectedScore} 分${tagSummary}，AI 分析已同步更新！`, 'aqua');
+        }
+
+        // =====================================================================
+        // 4. 區塊 02：三道防呆機制、新增藥水 & 5 分鐘間隔＋1 分鐘眼頭按壓倒數
+        // =====================================================================
+        function toggleAddMedModal(show) {
+            const modal = document.getElementById('add-med-modal');
+            if (show) {
+                document.getElementById('new-med-name').value = '';
+                document.getElementById('new-med-date').value = getDateStrOffset(0);
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function saveNewMedication() {
+            const nameInput = document.getElementById('new-med-name').value.trim();
+            const dailyTarget = Number(document.getElementById('new-med-daily-target').value) || 2;
+            const openedDate = document.getElementById('new-med-date').value || getDateStrOffset(0);
+
+            if (!nameInput) {
+                showToast('請先輸入眼藥水名稱喔！', 'red');
+                return;
+            }
+
+            meds.unshift({
+                id: 'med-' + Date.now(),
+                name: nameInput,
+                dailyTarget: dailyTarget,
+                openedDate: openedDate,
+                maxDays: 28
+            });
+
+            saveState();
+            toggleAddMedModal(false);
+            renderAll();
+            showToast(`✅ 已新增「${nameInput}」，自動開啟 28 天防呆保護`, 'teal');
+        }
+
+        function renderMedCards() {
+            const container = document.getElementById('med-cards-container');
+            container.innerHTML = meds.map(med => {
+                const elapsed = calcDaysOpened(med.openedDate);
+                const isExpired = elapsed >= med.maxDays;
+                const remain = med.maxDays - elapsed;
+
+                if (isExpired) {
+                    // 【第一道防呆：開封 28 天過期紅燈警告】
+                    return `
+                    <div class="rounded-3xl bg-white border-2 border-red-500 p-6 shadow-md expired-alert-ring space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-extrabold">
+                                        🚨 過期紅燈 • 已開封滿 ${elapsed} 天
+                                    </span>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">每日建議 ${med.dailyTarget} 次</span>
+                                </div>
+                                <h3 class="text-lg font-extrabold text-slate-900 pt-1">${med.name}</h3>
+                                <p class="text-xs text-slate-500">開封日期：${med.openedDate}</p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-extrabold leading-relaxed">
+                            ⚠️ 藥水已開封滿一個月，請丟棄以免細菌感染
+                        </div>
+
+                        <button onclick="renewMedication('${med.id}')" class="w-full py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-sm transition active:scale-95">
+                            🔄 已更換新瓶（重設為今日開封）
+                        </button>
+                    </div>
+                    `;
+                }
+
+                // 【安全可用藥水卡】
+                return `
+                <div class="clean-card rounded-3xl p-6 space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-extrabold">
+                                    🟢 安全可用 • 開封第 ${elapsed} 天 / 剩 ${remain} 天
+                                </span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-aqua-50 text-aqua-700 border border-aqua-200 text-xs font-bold">每日建議 ${med.dailyTarget} 次</span>
+                            </div>
+                            <h3 class="text-lg font-extrabold text-slate-800 pt-1">${med.name}</h3>
+                            <p class="text-xs text-slate-500">開封日期：${med.openedDate}（滿 28 天自動紅燈提醒）</p>
+                        </div>
+                    </div>
+
+                    <button onclick="triggerDropAndTimer('${med.id}')" class="w-full py-4 px-5 rounded-2xl bg-aqua-600 hover:bg-aqua-700 text-white font-extrabold text-base shadow-lg shadow-aqua-600/25 transition active:scale-95 flex items-center justify-center gap-2">
+                        <span>💧 記錄點藥（啟動 5 分鐘防呆倒數）</span>
+                    </button>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function renewMedication(medId) {
+            const target = meds.find(m => m.id === medId);
+            if (!target) return;
+            target.openedDate = getDateStrOffset(0);
+            saveState();
+            renderAll();
+            showToast(`🟢 「${target.name}」已更換新瓶並重設為今日開封！`, 'teal');
+        }
+
+        function triggerDropAndTimer(medId) {
+            const target = meds.find(m => m.id === medId);
+            if (!target) return;
+
+            drops.push({
+                id: 'd-' + Date.now(),
+                medId: target.id,
+                medName: target.name,
+                timestamp: new Date().toISOString()
+            });
+
+            saveState();
+            renderAll();
+            startDualStageTimer(target.name);
+        }
+
+        function startDualStageTimer(medName) {
+            clearInterval(countdownTimer);
+            remainingSec = 300; // 5 分鐘
+            playedOneMinChime = false;
+
+            document.getElementById('active-drop-label').textContent = `剛點用：${medName}`;
+            const panel = document.getElementById('countdown-panel');
+            panel.classList.remove('hidden');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            refreshTimerDisplay();
+
+            countdownTimer = setInterval(() => {
+                remainingSec--;
+
+                if (remainingSec <= 0) {
+                    clearInterval(countdownTimer);
+                    remainingSec = 0;
+                    refreshTimerDisplay();
+                    playGentleChime(659.25);
+                    showToast('🎉 5 分鐘間隔倒數結束！可以安全點下一瓶眼藥水囉！', 'teal');
+                    return;
+                }
+
+                // 滿 1 分鐘（剩餘 240 秒）溫柔提醒放開眼頭
+                if (remainingSec === 240 && !playedOneMinChime) {
+                    playedOneMinChime = true;
+                    playGentleChime(523.25);
+                    showToast('👍 輕壓眼頭（鼻淚管）滿 1 分鐘了！可放開手指閉眼休息，等倒數完再點下一瓶', 'aqua');
+                }
+
+                refreshTimerDisplay();
+            }, 1000);
+        }
+
+        function refreshTimerDisplay() {
+            const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+            const s = String(remainingSec % 60).padStart(2, '0');
+            document.getElementById('timer-clock').textContent = `${m}:${s}`;
+
+            const offset = RING_CIRCUMFERENCE * (1 - remainingSec / 300);
+            const ringEl = document.getElementById('timer-ring');
+            ringEl.style.strokeDashoffset = offset;
+
+            const badge = document.getElementById('timer-phase-badge');
+            const sub = document.getElementById('timer-ring-sub');
+            const subLabel = document.getElementById('sub-timer-label');
+            const subStatus = document.getElementById('sub-timer-status');
+            const subBar = document.getElementById('sub-timer-bar');
+
+            if (remainingSec > 240) {
+                // 前 60 秒：輕壓眼頭（鼻淚管）1 分鐘專屬子倒數
+                const pressLeft = remainingSec - 240;
+                const pct = Math.max(0, (pressLeft / 60) * 100);
+                badge.textContent = '防呆二＆三 • 輕壓眼頭 1 分鐘＋5 分鐘間隔';
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-aqua-100 text-aqua-700 text-xs font-extrabold';
+                sub.textContent = '避免多瓶藥水互相稀釋';
+                ringEl.style.stroke = '#0284C7';
+
+                subLabel.textContent = `眼頭（鼻淚管）按壓子倒數：剩餘 ${pressLeft} 秒`;
+                subStatus.textContent = '請持續輕壓眼頭';
+                subStatus.className = 'text-aqua-700 font-extrabold';
+                subBar.style.width = `${pct}%`;
+                subBar.className = 'h-full bg-aqua-600 rounded-full transition-all duration-300';
+            } else if (remainingSec > 0) {
+                // 後 4 分鐘：等待藥水吸收
+                badge.textContent = '防呆二 • 等待多瓶藥水 5 分鐘間隔吸收';
+                badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-extrabold';
+                sub.textContent = '距離可點下一瓶藥水';
+                ringEl.style.stroke = '#0D9488';
+
+                subLabel.textContent = '✓ 已完成輕壓眼頭（鼻淚管）1 分鐘';
+                subStatus.textContent = '已完成按壓，閉眼休息中';
+                subStatus.className = 'text-teal-700 font-extrabold';
+                subBar.style.width = '100%';
+                subBar.className = 'h-full bg-teal-500 rounded-full transition-all duration-300';
+            } else {
+                badge.textContent = '🎉 5 分鐘間隔完成！可點下一瓶藥水';
+                sub.textContent = '避免藥水互相稀釋完成';
+            }
+        }
+
+        function fastForwardCountdown() {
+            if (remainingSec > 244) {
+                remainingSec = 243;
+                showToast('⚡ 加速測試：跳至輕壓眼頭 1 分鐘最後 3 秒', 'aqua');
+            } else if (remainingSec > 4) {
+                remainingSec = 3;
+                showToast('⚡ 加速測試：跳至 5 分鐘間隔最後 3 秒', 'aqua');
+            }
+            refreshTimerDisplay();
+        }
+
+        function closeCountdown() {
+            clearInterval(countdownTimer);
+            document.getElementById('countdown-panel').classList.add('hidden');
+        }
+
+        // =====================================================================
+        // 5. 區塊 03：點藥準時率、不適曲線圖 & AI 眼科回診 3 句話小抄
+        // =====================================================================
+        function computeAnalytics() {
+            const sevenDaysAgo = new Date();
+            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+            const recentSymptoms = symptoms.filter(s => new Date(s.timestamp) >= sevenDaysAgo);
+            const recentDrops = drops.filter(d => new Date(d.timestamp) >= sevenDaysAgo);
+
+            const slots = [
+                { label: '09:00', name: '早上 9 點', prep: '8 點半', min: 6, max: 10, list: [] },
+                { label: '12:00', name: '中午 12 點', prep: '11 點半', min: 11, max: 13, list: [] },
+                { label: '15:00', name: '下午 3 點', prep: '2 點半', min: 14, max: 16, list: [] },
+                { label: '18:00', name: '傍晚 6 點', prep: '5 點半', min: 17, max: 20, list: [] },
+                { label: '21:00', name: '晚上 9 點', prep: '8 點半', min: 21, max: 24, list: [] }
+            ];
+
+            const tagCounts = {};
+            recentSymptoms.forEach(item => {
+                const h = item.hour !== undefined ? item.hour : new Date(item.timestamp).getHours();
+                let target = slots[4];
+                for (const s of slots) {
+                    if (h >= s.min && h <= s.max) {
+                        target = s;
+                        break;
+                    }
+                }
+                target.list.push(item.score);
+
+                if (Array.isArray(item.tags)) {
+                    item.tags.forEach(t => {
+                        tagCounts[t] = (tagCounts[t] || 0) + 1;
+                    });
+                }
+            });
+
+            slots.forEach(s => {
+                s.avg = s.list.length
+                    ? Number((s.list.reduce((a, b) => a + b, 0) / s.list.length).toFixed(1))
+                    : 0;
+            });
+
+            let peak = slots[2];
+            slots.forEach(s => {
+                if (s.avg > peak.avg) peak = s;
+            });
+
+            const topTags = Object.entries(tagCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 2)
+                .map(entry => entry[0]);
+            const topTagsText = topTags.length ? topTags.join('、') : '乾澀、酸痛';
+
+            // 計算每日平均點藥次數與點藥準時率（以有效藥水每日應點總次數為基準，上限 100%）
+            const avgDailyTotalDrops = Number((recentDrops.length / 7).toFixed(1));
+            const activeDailyTarget = meds
+                .filter(m => calcDaysOpened(m.openedDate) < m.maxDays)
+                .reduce((sum, m) => sum + (m.dailyTarget || 2), 0) || 5;
+            const adherenceRate = Math.min(100, Math.round((avgDailyTotalDrops / activeDailyTarget) * 100));
+
+            return {
+                slots,
+                peak,
+                topTagsText,
+                avgDailyTotalDrops,
+                adherenceRate
+            };
+        }
+
+        function renderAnalyticsAndReport() {
+            const { slots, peak, topTagsText, avgDailyTotalDrops, adherenceRate } = computeAnalytics();
+
+            // 1. 更新今日點藥次數與區塊 01 AI 預警卡
+            const todayStr = getDateStrOffset(0);
+            const todayDropsCount = drops.filter(d => d.timestamp.startsWith(todayStr)).length;
+            document.getElementById('today-stats-badge').textContent = `今日已點藥 ${todayDropsCount} 次`;
+
+            document.getElementById('ai-peak-badge').textContent = `每天${peak.name}不適分數飆高 (${peak.avg}/5 分)`;
+            document.getElementById('ai-advice-headline').textContent =
+                `你每天下午眼睛最容易疲勞不適，建議 ${peak.prep} 提前點眼藥水，並搭配閉眼休息或熱敷 5 分鐘`;
+            document.getElementById('ai-advice-detail').textContent =
+                `AI 分析過去一週「眼部不適感分數」與「點藥時間」，${peak.name}左右最常出現「${topTagsText}」。`;
+
+            // 2. 更新區塊 03 點藥準時率與長條圖
+            document.getElementById('adherence-rate-val').textContent = `${adherenceRate}%`;
+            document.getElementById('adherence-badge').textContent = adherenceRate >= 85 ? '規律達標' : '建議多留意';
+            document.getElementById('avg-drops-val').textContent = avgDailyTotalDrops;
+
+            const chartEl = document.getElementById('clean-bar-chart');
+            chartEl.innerHTML = slots.map(s => {
+                const pct = s.avg > 0 ? Math.max((s.avg / 5) * 100, 14) : 8;
+                const isPeak = s.avg >= 3.5;
+                const barBg = isPeak ? 'bg-amber-500' : (s.avg > 0 ? 'bg-aqua-500' : 'bg-slate-200');
+                const numColor = isPeak ? 'text-amber-700 font-extrabold' : 'text-slate-600 font-bold';
+
+                return `
+                <div class="flex flex-col items-center justify-end h-full gap-1.5">
+                    <span class="text-xs ${numColor}">${s.avg > 0 ? s.avg : '-'}</span>
+                    <div class="w-full max-w-[40px] h-28 bg-aqua-50 rounded-2xl p-1 flex items-end border border-aqua-100">
+                        <div class="w-full rounded-xl ${barBg} transition-all duration-500" style="height: ${pct}%;"></div>
+                    </div>
+                    <span class="text-xs font-bold ${isPeak ? 'text-amber-700' : 'text-slate-500'}">${s.label}</span>
+                </div>
+                `;
+            }).join('');
+
+            // 3. 更新 AI 眼科回診 3 句話小抄
+            const s1 = `過去一週點藥準時率 <strong class="text-aqua-700">${adherenceRate}%</strong>（平均每日使用眼藥水 <strong class="text-aqua-700">${avgDailyTotalDrops} 次</strong>）。`;
+            const s2 = `每天<strong class="text-amber-700">${peak.name}（${peak.label}）</strong>眼部不適（<strong class="text-slate-900">${topTagsText}</strong>）分數仍達 <strong class="text-red-600">${peak.avg} 分</strong>（滿分 5 分）。`;
+            const s3 = peak.avg >= 3.5
+                ? `雖然點藥準時率穩定，下午特定時段不適分數仍偏高，建議請醫師評估是否調整藥物或加強照護。`
+                : `目前點藥準時率良好且眼部不適分數維持在穩定範圍，建議請醫師例行追蹤檢查即可。`;
+
+            const sentencesHTML = [s1, s2, s3].map((text, idx) => `
+                <div class="flex items-start gap-3">
+                    <span class="w-6 h-6 rounded-full bg-teal-100 text-teal-800 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                    <p>${text}</p>
+                </div>
+            `).join('');
+
+            document.getElementById('doctor-summary-sentences').innerHTML = sentencesHTML;
+
+            // 同步更新全螢幕醫師大字卡內容
+            document.getElementById('modal-adherence-rate').textContent = `${adherenceRate}%`;
+            document.getElementById('modal-avg-drops').textContent = `${avgDailyTotalDrops} 次/天`;
+            document.getElementById('modal-peak-score').textContent = `${peak.avg} / 5`;
+            document.getElementById('modal-sentences-container').innerHTML = [s1, s2, s3].map((text, idx) => `
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3.5">
+                    <span class="w-8 h-8 rounded-full bg-teal-600 text-white font-black text-base flex items-center justify-center shrink-0 mt-1">${idx + 1}</span>
+                    <p>${text}</p>
+                </div>
+            `).join('');
+        }
+
+        function openDoctorOverlay() {
+            document.getElementById('doctor-fullscreen-modal').classList.remove('hidden');
+        }
+
+        function closeDoctorOverlay() {
+            document.getElementById('doctor-fullscreen-modal').classList.add('hidden');
+        }
+
+        function copyDoctorSummary() {
+            const lines = Array.from(document.querySelectorAll('#doctor-summary-sentences p')).map((p, i) => `${i + 1}. ${p.innerText}`);
+            const text = `【AI 護眼小幫手 - 眼科回診小抄】\n${lines.join('\n')}`;
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('📋 已複製回診小抄文字！', 'teal');
+            } catch (e) {
+                showToast('複製失敗，請手動選取複製', 'red');
+            }
+            document.body.removeChild(ta);
+        }
+
+        // =====================================================================
+        // 6. 輕提示元件與初始化啟動
+        // =====================================================================
+        function showToast(msg, tone = 'aqua') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            const styles = {
+                aqua: 'bg-white border-aqua-500 text-aqua-800',
+                teal: 'bg-white border-teal-500 text-teal-800',
+                red: 'bg-red-50 border-red-500 text-red-800'
+            };
+            el.className = `px-4 py-3 rounded-2xl border-2 shadow-xl text-xs sm:text-sm font-bold text-center transition-all duration-300 ${styles[tone] || styles.aqua}`;
+            el.textContent = msg;
+            box.appendChild(el);
+
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-6px)';
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        function renderAll() {
+            renderSymptomTags();
+            renderMedCards();
+            renderAnalyticsAndReport();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
